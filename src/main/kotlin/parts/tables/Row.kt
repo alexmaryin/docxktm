@@ -13,13 +13,15 @@ import io.github.alexmaryin.docxktm.parts.MutableRowContent
 import io.github.alexmaryin.docxktm.parts.paragraph
 import io.github.alexmaryin.docxktm.parts.text
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage
+import org.docx4j.openpackaging.parts.Part
 import org.docx4j.wml.Tr
 import java.math.BigInteger
 
 @DocxDsl
 class Row(
     style: RowStyle?,
-    override val document: WordprocessingMLPackage?
+    override val document: WordprocessingMLPackage?,
+    override val sourcePart: Part? = document?.mainDocumentPart
 ) : MutableRowContent {
     private val row = docxFactory.createTr()
 
@@ -70,7 +72,7 @@ class Row(
         style: CellStyle? = null,
         block: BlockContent.() -> Unit
     ) {
-        val cell = Cell(style, document)
+        val cell = Cell(style, document, sourcePart)
         block(cell)
         cell.finishBlock()
         addRowElement(cell.getTc())

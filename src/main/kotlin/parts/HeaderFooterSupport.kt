@@ -30,21 +30,26 @@ internal enum class HeaderFooterKind(
  * - ensure a section properties element is attached to the document body,
  * - avoid duplicate references for the same part and type.
  */
+internal data class HeaderFooterContent(
+    val part: Part,
+    val content: MutableList<Any>
+)
+
 internal class HeaderFooterManager(private val document: WordprocessingMLPackage) {
 
-    fun contentList(kind: HeaderFooterKind, name: String? = null, type: HdrFtrRef = HdrFtrRef.DEFAULT): MutableList<Any> {
+    fun contentList(kind: HeaderFooterKind, name: String? = null, type: HdrFtrRef = HdrFtrRef.DEFAULT): HeaderFooterContent {
         val existingPart = when {
             name != null -> findByName(kind, name)
             else -> findByReference(kind, type) ?: findByName(kind, kind.defaultPartName)
         }
-        if (existingPart != null) return existingContent(kind, existingPart)
+        if (existingPart != null) return HeaderFooterContent(existingPart, existingContent(kind, existingPart))
 
         val partName = name ?: uniqueDefaultPartName(kind)
         val part = createPart(kind, partName)
         val section = ensureSectionSectPr()
         val relation = document.mainDocumentPart.addTargetPart(part)
         addReference(section, kind, type, relation.id, partName)
-        return existingContent(kind, part)
+        return HeaderFooterContent(part, existingContent(kind, part))
     }
 
     private fun findByName(kind: HeaderFooterKind, name: String): Part? {
@@ -169,6 +174,7 @@ internal class HeaderFooterManager(private val document: WordprocessingMLPackage
 @DocxDsl
 class HeaderFooterScope internal constructor(
     override val document: WordprocessingMLPackage,
+    override val sourcePart: Part,
     private val content: MutableList<Any>,
     private val defaultParagraphStyle: ParagraphStyle?
 ) : MutableBlockContent, MutableParagraphContent {
@@ -188,7 +194,7 @@ class HeaderFooterScope internal constructor(
     }
 
     private fun ensureImplicitParagraph(): Paragraph =
-        implicitParagraph ?: Paragraph(defaultParagraphStyle, document).also { implicitParagraph = it }
+        implicitParagraph ?: Paragraph(defaultParagraphStyle, document, sourcePart).also { implicitParagraph = it }
 
     private fun flushImplicitParagraph() {
         implicitParagraph?.let {

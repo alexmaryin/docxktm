@@ -8,7 +8,7 @@ repositories {
 }
 
 group = "io.github.alexmaryin"
-version = "1.3.5"
+version = "1.3.6"
 
 dependencies {
     api("org.docx4j:docx4j-JAXB-ReferenceImpl:17.3.8")
@@ -53,6 +53,14 @@ tasks.test {
         isFailOnNoMatchingTests = false
         excludeTestsMatching("*TemplatesPerformanceTests")
     }
+}
+
+tasks.register<JavaExec>("demo") {
+    group = "documentation"
+    description = "Generates demo/all-features-demo.docx showcasing all DocxKtm features."
+    dependsOn(tasks.testClasses)
+    mainClass.set("io.github.alexmaryin.docxktm.demo.AllFeaturesDemoKt")
+    classpath = sourceSets.test.get().runtimeClasspath
 }
 
 tasks.register<Test>("performanceTest") {

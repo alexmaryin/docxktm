@@ -10,13 +10,15 @@ import io.github.alexmaryin.docxktm.models.toCTBorder
 import io.github.alexmaryin.docxktm.models.toTblWidth
 import io.github.alexmaryin.docxktm.parts.MutableBlockContent
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage
+import org.docx4j.openpackaging.parts.Part
 import org.docx4j.wml.Tc
 import java.math.BigInteger
 
 @DocxDsl
 internal class Cell(
     style: CellStyle?,
-    override val document: WordprocessingMLPackage?
+    override val document: WordprocessingMLPackage?,
+    override val sourcePart: Part? = document?.mainDocumentPart
 ) : MutableBlockContent {
 
     private val cell = docxFactory.createTc()

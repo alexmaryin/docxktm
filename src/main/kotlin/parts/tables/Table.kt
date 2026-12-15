@@ -4,13 +4,15 @@ import io.github.alexmaryin.docxktm.docxFactory
 import io.github.alexmaryin.docxktm.dsl.DocxDsl
 import io.github.alexmaryin.docxktm.models.*
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage
+import org.docx4j.openpackaging.parts.Part
 import org.docx4j.wml.Tbl
 import java.math.BigInteger
 
 @DocxDsl
 class Table(
     style: TableStyle?,
-    internal val document: WordprocessingMLPackage? = null
+    internal val document: WordprocessingMLPackage? = null,
+    internal val sourcePart: Part? = document?.mainDocumentPart
 ) {
     private val table: Tbl = docxFactory.createTbl()
 
@@ -60,7 +62,7 @@ class Table(
         style: RowStyle = RowStyle(),
         block: Row.() -> Unit
     ) {
-        val row = Row(style, document)
+        val row = Row(style, document, sourcePart)
         block(row)
         table.content.add(row.getTr())
     }

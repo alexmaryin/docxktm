@@ -6,8 +6,10 @@ import io.github.alexmaryin.docxktm.extensions.applyProperties
 import io.github.alexmaryin.docxktm.models.*
 import io.github.alexmaryin.docxktm.parts.tables.Table
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage
+import org.docx4j.openpackaging.parts.Part
 import org.docx4j.openpackaging.parts.WordprocessingML.BinaryPartAbstractImage
 import org.docx4j.wml.STBrType
+import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.roundToLong
 
@@ -66,17 +68,20 @@ sealed interface RowContent
 
 internal interface MutableBlockContent : BlockContent {
     val document: WordprocessingMLPackage?
+    val sourcePart: Part? get() = document?.mainDocumentPart
     fun addBlockElement(element: Any)
     fun finishBlock() = Unit
 }
 
 internal interface MutableParagraphContent : ParagraphContent {
     val document: WordprocessingMLPackage?
+    val sourcePart: Part? get() = document?.mainDocumentPart
     fun addParagraphElement(element: Any)
 }
 
 internal interface MutableRowContent : RowContent {
     val document: WordprocessingMLPackage?
+    val sourcePart: Part? get() = document?.mainDocumentPart
     fun addRowElement(element: Any)
 }
 
@@ -91,7 +96,7 @@ fun BlockContent.paragraph(
     block: ParagraphContent.() -> Unit
 ) {
     val sink = this as MutableBlockContent
-    val paragraph = Paragraph(style, sink.document)
+    val paragraph = Paragraph(style, sink.document, sink.sourcePart)
     block(paragraph)
     sink.addBlockElement(paragraph.getP())
 }
@@ -121,7 +126,7 @@ fun BlockContent.table(
     block: Table.() -> Unit
 ) {
     val sink = this as MutableBlockContent
-    val table = Table(style, sink.document)
+    val table = Table(style, sink.document, sink.sourcePart)
     block(table)
     sink.addBlockElement(table.getTbl())
 }
@@ -174,11 +179,14 @@ fun ParagraphContent.imageFromFile(file: WordImage) {
     }
     require(cx > 0 && cy > 0) { "Image '${file.filename}' resolved to invalid size ${cx}x$cy EMU" }
 
-    val imagePart = BinaryPartAbstractImage.createImagePart(document, file.bytes)
+    val sourcePart = sink.sourcePart ?: document.mainDocumentPart
+    val imagePart = BinaryPartAbstractImage.createImagePart(document, sourcePart, file.bytes)
     val drawingId = ImageIdAllocator.nextId(document)
-    // docx4j escapes filename/description itself before XML template substitution.
+    // Use the base filename for the drawing name instead of exposing a full
+    // local path, and let docx4j escape it for XML template substitution.
+    val imageName = File(file.filename).name.ifBlank { "image" }
     val inline = imagePart.createImageInline(
-        file.filename,
+        imageName,
         file.description,
         drawingId,
         drawingId.toInt(),

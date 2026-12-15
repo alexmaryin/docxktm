@@ -32,8 +32,8 @@ fun WordprocessingMLPackage.header(
     type: HdrFtrRef = HdrFtrRef.DEFAULT,
     block: HeaderFooterScope.() -> Unit
 ) {
-    val content = HeaderFooterManager(this).contentList(HeaderFooterKind.HEADER, name, type)
-    val scope = HeaderFooterScope(this, content, style)
+    val headerContent = HeaderFooterManager(this).contentList(HeaderFooterKind.HEADER, name, type)
+    val scope = HeaderFooterScope(this, headerContent.part, headerContent.content, style)
     block(scope)
     scope.finishBlock()
 }
@@ -52,8 +52,8 @@ fun WordprocessingMLPackage.footer(
     type: HdrFtrRef = HdrFtrRef.DEFAULT,
     block: HeaderFooterScope.() -> Unit
 ) {
-    val content = HeaderFooterManager(this).contentList(HeaderFooterKind.FOOTER, name, type)
-    val scope = HeaderFooterScope(this, content, style)
+    val footerContent = HeaderFooterManager(this).contentList(HeaderFooterKind.FOOTER, name, type)
+    val scope = HeaderFooterScope(this, footerContent.part, footerContent.content, style)
     block(scope)
     scope.finishBlock()
 }

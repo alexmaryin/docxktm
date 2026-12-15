@@ -1,6 +1,6 @@
 # DocxKtm
 
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0) [![Maven Central](https://img.shields.io/maven-central/v/io.github.alexmaryin/docxktm)](https://search.maven.org/search?q=g:io.github.alexmaryin%20AND%20a:docxktm) ![Kotlin](https://img.shields.io/badge/Kotlin-2.4.0-7F52FF.svg?logo=kotlin) [![Changelog](https://img.shields.io/badge/Changelog-1.3.5-orange)](CHANGELOG.md)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0) [![Maven Central](https://img.shields.io/maven-central/v/io.github.alexmaryin/docxktm)](https://search.maven.org/search?q=g:io.github.alexmaryin%20AND%20a:docxktm) ![Kotlin](https://img.shields.io/badge/Kotlin-2.4.0-7F52FF.svg?logo=kotlin) [![Changelog](https://img.shields.io/badge/Changelog-1.3.6-orange)](CHANGELOG.md)
 
 `DocxKtm` is a powerful and intuitive Kotlin DSL (Domain-Specific Language) for creating and manipulating Microsoft Word `.docx` files. Built as a wrapper around the robust `docx4j` Java library, `DocxKtm` simplifies document generation by providing a clean, readable, and expressive API, allowing you to define complex documents with idiomatic Kotlin code.
 
@@ -36,7 +36,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.alexmaryin:docxktm:1.3.5") // Replace with the latest version
+    implementation("io.github.alexmaryin:docxktm:1.3.6") // Replace with the latest version
 }
 ```
 
@@ -47,7 +47,7 @@ dependencies {
 <dependency>
     <groupId>io.github.alexmaryin</groupId>
     <artifactId>docxktm</artifactId>
-    <version>1.3.5</version> <!-- Replace with the latest version -->
+    <version>1.3.6</version> <!-- Replace with the latest version -->
 </dependency>
 ```
 
@@ -428,6 +428,16 @@ For breaking changes, migration steps, resolved bugs, and dependency updates in 
 ## Examples
 
 You may find much more detailed samples for using DocxKtm in tests sources `src/test/kotlin`
+
+### Full-feature demo
+
+Run the demo task to generate a single document containing as many DocxKtm features as possible (styles, images, tables, headers/footers, page numbers, simple and advanced templating, JSON/MVEL2, dynamic table rows, formatting, and document editing):
+
+```bash
+./gradlew demo
+```
+
+The document is saved to `demo/all-features-demo.docx` in the project directory. You can also run `io.github.alexmaryin.docxktm.demo.AllFeaturesDemoKt` from an IDE, optionally passing a custom output path as the first argument.
 
 ## Contributing
 

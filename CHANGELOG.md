@@ -2,6 +2,19 @@
 
 All notable changes to DocxKtm are documented in this file.
 
+## [1.3.6] - 2026-12-16
+
+Patch release with a header/footer image relationship fix and a full-feature demo generator.
+
+### Added
+
+- Full-feature demo document generator (`AllFeaturesDemo`) and `./gradlew demo` task, producing `demo/all-features-demo.docx` with styles, images, tables, headers/footers, page numbers, templating, MVEL2/JSON, dynamic table rows, and document editing.
+
+### Fixed
+
+- Images inserted into headers or footers were attached to the main document part instead of the header/footer part relationships. This could make LibreOffice display broken header/footer images as red fallback text containing the image path on every page. Images now use the correct source-part relationships, including inside header/footer tables, and drawing names use the base filename instead of a full local path.
+- Added a regression test ensuring body, header, and footer images each have relationships on their own document part.
+
 ## [1.3.5] - 2026-12-15
 
 This release includes the docx4j 17 compatibility work and the core bug-fix/edge-case hardening change.

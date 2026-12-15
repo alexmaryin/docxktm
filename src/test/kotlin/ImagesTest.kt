@@ -11,7 +11,10 @@ import io.github.alexmaryin.docxktm.parts.paragraph
 import io.github.alexmaryin.docxktm.parts.text
 import org.docx4j.XmlUtils
 import org.docx4j.dml.CTNonVisualDrawingProps
+import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart
+import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart
 import java.io.File
+import java.util.zip.ZipFile
 import javax.imageio.ImageIO
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -19,6 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class ImagesTest {
@@ -249,6 +253,37 @@ class ImagesTest {
             }
         } finally {
             file.setReadable(true, false)
+        }
+    }
+
+    @Test
+    fun `Header and footer images use their own part relationships`() {
+        val image = imagePath()
+        val filename = workspace.path("header-footer-image-rels.docx")
+        DocxNew(filename) {
+            header { imageFromFile(bindImage(image, "header")) }
+            body { paragraph { imageFromFile(bindImage(image, "body")) } }
+            footer { imageFromFile(bindImage(image, "footer")) }
+        }
+
+        ZipFile(filename).use { zip ->
+            assertNotNull(zip.getEntry("word/_rels/header.xml.rels"))
+            assertNotNull(zip.getEntry("word/_rels/footer.xml.rels"))
+        }
+
+        DocxOpen(filename, autoSave = false) {
+            val imageRelType = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"
+            val headerPart = parts.parts.values.filterIsInstance<HeaderPart>().single()
+            val footerPart = parts.parts.values.filterIsInstance<FooterPart>().single()
+            val headerRels = headerPart.relationshipsPart.getRelationshipsByType(imageRelType)
+            val footerRels = footerPart.relationshipsPart.getRelationshipsByType(imageRelType)
+            val bodyRels = mainDocumentPart.relationshipsPart.getRelationshipsByType(imageRelType)
+            assertEquals(1, headerRels.size)
+            assertEquals(1, footerRels.size)
+            assertEquals(1, bodyRels.size)
+            assertNotNull(headerPart.relationshipsPart.getPart(headerRels.single()))
+            assertNotNull(footerPart.relationshipsPart.getPart(footerRels.single()))
+            assertNotNull(mainDocumentPart.relationshipsPart.getPart(bodyRels.single()))
         }
     }
 

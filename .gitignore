@@ -43,4 +43,7 @@ bin/
 
 # Generated test artifacts
 temp/
+
+# Generated demo output
+/demo/
 /.idea/

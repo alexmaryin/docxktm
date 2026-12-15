@@ -16,7 +16,7 @@ class Header(
     name: String? = null,
     type: HdrFtrRef = HdrFtrRef.DEFAULT
 ) {
-    private val content = HeaderFooterManager(document).contentList(HeaderFooterKind.HEADER, name, type)
+    private val content = HeaderFooterManager(document).contentList(HeaderFooterKind.HEADER, name, type).content
 
     fun putContent(paragraph: P) {
         content.add(paragraph)

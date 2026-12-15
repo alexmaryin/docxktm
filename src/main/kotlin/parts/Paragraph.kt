@@ -5,6 +5,7 @@ import io.github.alexmaryin.docxktm.dsl.DocxDsl
 import io.github.alexmaryin.docxktm.models.ParagraphStyle
 import io.github.alexmaryin.docxktm.values.ptToTwips
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage
+import org.docx4j.openpackaging.parts.Part
 import org.docx4j.wml.P
 import org.docx4j.wml.STLineSpacingRule
 import java.math.BigInteger
@@ -12,7 +13,8 @@ import java.math.BigInteger
 @DocxDsl
 class Paragraph(
     style: ParagraphStyle?,
-    override val document: WordprocessingMLPackage? = null
+    override val document: WordprocessingMLPackage? = null,
+    override val sourcePart: Part? = document?.mainDocumentPart
 ) : MutableParagraphContent {
     private val paragraph = docxFactory.createP()
 
