@@ -17,6 +17,10 @@ internal inline fun <reified T : Any> List<Any>.getDocxElements(): List<T> =
         }
     }
 
+internal fun Any.unwrapDocxElement(): Any = if (this is JAXBElement<*>) this.value else this
+
+internal fun List<Any>.lastIsTable(): Boolean = lastOrNull()?.unwrapDocxElement() is Tbl
+
 /**
  * returns table rows as a list of [Tr]
  */

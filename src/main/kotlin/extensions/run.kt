@@ -9,12 +9,15 @@ import org.docx4j.wml.RPr
 import java.math.BigInteger
 
 /**
- * @return font size for Run-block
+ * @return explicit font size in points for a run, or null when the run inherits
+ * its size from a style/document default.
  */
-fun R.fontSize() = rPr.sz.`val`.toInt() / 2
+fun R.fontSize(): Int? = rPr?.sz?.`val`?.toInt()?.div(2)
 
 /**
- * applies style of [TextStyle] for Run-block
+ * Applies explicitly configured [TextStyle] properties to this run properties
+ * object. Unset properties (for example a null [TextStyle.color]) are not emitted
+ * so style inheritance is preserved.
  */
 fun RPr.applyProperties(style: TextStyle) = apply {
     if (style.bold) b = BooleanDefaultTrue()
@@ -25,5 +28,7 @@ fun RPr.applyProperties(style: TextStyle) = apply {
     if (style.strike) strike = BooleanDefaultTrue()
     style.underlined?.let { u = docxFactory.createU().apply { `val` = it.value } }
     style.size?.let { sz = docxFactory.createHpsMeasure().apply { `val` = BigInteger.valueOf(it * 2L) } }
-    color = Color().apply { `val` = style.color.name }
+    style.color?.let { configuredColor ->
+        color = Color().apply { `val` = configuredColor.name }
+    }
 }

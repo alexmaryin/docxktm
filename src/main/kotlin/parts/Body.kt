@@ -1,44 +1,35 @@
 package io.github.alexmaryin.docxktm.parts
 
+import io.github.alexmaryin.docxktm.docxFactory
 import io.github.alexmaryin.docxktm.dsl.DocxDsl
-import io.github.alexmaryin.docxktm.models.WordImage
-import jakarta.xml.bind.JAXBElement
-import org.docx4j.XmlUtils
+import io.github.alexmaryin.docxktm.extensions.getDocxElements
+import io.github.alexmaryin.docxktm.extensions.lastIsTable
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage
-import org.docx4j.wml.Document
 import org.docx4j.wml.P
 import org.docx4j.wml.Tbl
-import org.mvel2.CompileException
-import org.mvel2.MVEL.eval
-import java.io.File
 
 @DocxDsl
-class Body(val document: WordprocessingMLPackage) : ContentProvider {
+class Body(override val document: WordprocessingMLPackage) : MutableBlockContent {
 
-    private var imagesCount = 0L
-
-    override fun <T : Any> add(element: T) {
+    override fun addBlockElement(element: Any) {
         document.mainDocumentPart.content.add(element)
     }
 
-    /**
-     * returns a list of paragraphs from document
-     */
-    fun getParagraphs(): List<P> = document.mainDocumentPart.content.filterIsInstance<P>()
-
-    /**
-     * returns a list of tables from document
-     */
-    fun getTables(): List<Tbl> = document.mainDocumentPart.content.filterIsInstance<JAXBElement<Tbl>>().map { it.value }
-
-    /**
-     * binds an image from [filename] with [description] to the document
-     * @param width width of the image in the document
-     * @param height height of the image in the document
-     */
-    fun bindImage(filename: String, description: String = "", width: Long? = null, height: Long? = null): WordImage {
-        val nextId = imagesCount + 1
-        return WordImage(filename, description, nextId, width, height, File(filename).readBytes())
+    override fun finishBlock() {
+        if (document.mainDocumentPart.content.lastIsTable()) {
+            document.mainDocumentPart.content.add(docxFactory.createP())
+        }
     }
-}
 
+    /**
+     * returns a list of paragraphs from document in document order, including
+     * JAXB-wrapped paragraph elements
+     */
+    fun getParagraphs(): List<P> = document.mainDocumentPart.content.getDocxElements()
+
+    /**
+     * returns a list of tables from document in document order, including
+     * direct and JAXB-wrapped table elements
+     */
+    fun getTables(): List<Tbl> = document.mainDocumentPart.content.getDocxElements()
+}

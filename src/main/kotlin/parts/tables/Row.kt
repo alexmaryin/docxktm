@@ -1,59 +1,79 @@
 package io.github.alexmaryin.docxktm.parts.tables
 
 import io.github.alexmaryin.docxktm.docxFactory
+import io.github.alexmaryin.docxktm.dsl.DocxDsl
 import io.github.alexmaryin.docxktm.models.CellStyle
 import io.github.alexmaryin.docxktm.models.ParagraphStyle
+import io.github.alexmaryin.docxktm.models.RowHeight
 import io.github.alexmaryin.docxktm.models.RowStyle
 import io.github.alexmaryin.docxktm.models.TextStyle
 import io.github.alexmaryin.docxktm.models.normalTextStyle
-import io.github.alexmaryin.docxktm.parts.ContentProvider
+import io.github.alexmaryin.docxktm.parts.BlockContent
+import io.github.alexmaryin.docxktm.parts.MutableRowContent
 import io.github.alexmaryin.docxktm.parts.paragraph
 import io.github.alexmaryin.docxktm.parts.text
+import org.docx4j.openpackaging.packages.WordprocessingMLPackage
 import org.docx4j.wml.Tr
 import java.math.BigInteger
 
-class Row(style: RowStyle?) : ContentProvider {
+@DocxDsl
+class Row(
+    style: RowStyle?,
+    override val document: WordprocessingMLPackage?
+) : MutableRowContent {
     private val row = docxFactory.createTr()
 
-    override fun <T : Any> add(element: T) {
+    override fun addRowElement(element: Any) {
         row.content.add(element)
     }
 
     init {
-        style?.let {
+        style?.let { rowStyle ->
             val rowProperties = docxFactory.createTrPr()
+            var hasProperties = false
             with(rowProperties.cnfStyleOrDivIdOrGridBefore) {
-                add(
-                    docxFactory.createCTTrPrBaseTrHeight(docxFactory.createCTHeight().apply {
-                        hRule = it.height.type.value
-                        `val` = BigInteger.valueOf(it.height.value)
-                    })
-                )
-                add(
-                    docxFactory.createCTTrPrBaseJc(docxFactory.createJc().apply { `val` = it.alignment.value })
-                )
-                add(
-                    docxFactory.createCTTrPrBaseTblCellSpacing(docxFactory.createTblWidth().apply {
-                        type = it.padding.type
-                        w = BigInteger.valueOf(it.padding.value)
-                    })
-                )
-                if (it.headerRow) add(
-                    docxFactory.createCTTrPrBaseTblHeader(docxFactory.createBooleanDefaultTrue())
-                )
+                rowStyle.height?.takeUnless { it == RowHeight.Auto }?.let { height ->
+                    add(
+                        docxFactory.createCTTrPrBaseTrHeight(docxFactory.createCTHeight().apply {
+                            hRule = height.type.value
+                            `val` = BigInteger.valueOf(height.value)
+                        })
+                    )
+                    hasProperties = true
+                }
+                rowStyle.alignment?.let { alignment ->
+                    add(docxFactory.createCTTrPrBaseJc(docxFactory.createJc().apply { `val` = alignment.value }))
+                    hasProperties = true
+                }
+                rowStyle.padding?.let { padding ->
+                    add(
+                        docxFactory.createCTTrPrBaseTblCellSpacing(docxFactory.createTblWidth().apply {
+                            type = padding.type
+                            w = BigInteger.valueOf(padding.value)
+                        })
+                    )
+                    hasProperties = true
+                }
+                if (rowStyle.headerRow) {
+                    add(docxFactory.createCTTrPrBaseTblHeader(docxFactory.createBooleanDefaultTrue()))
+                    hasProperties = true
+                }
             }
-            row.trPr = rowProperties
+            if (hasProperties) row.trPr = rowProperties
         }
     }
 
+    /**
+     * Adds a cell to this row using the typed block content scope.
+     */
     fun cell(
         style: CellStyle? = null,
-        block: ContentProvider.() -> Unit
+        block: BlockContent.() -> Unit
     ) {
-        Cell(style).apply {
-            block(this)
-            this@Row.add(getTc())
-        }
+        val cell = Cell(style, document)
+        block(cell)
+        cell.finishBlock()
+        addRowElement(cell.getTc())
     }
 
     fun listInCells(
@@ -72,13 +92,14 @@ class Row(style: RowStyle?) : ContentProvider {
 
     fun textInCell(
         text: String,
-        textStyle: TextStyle? = null
+        textStyle: TextStyle? = null,
+        paragraphStyle: ParagraphStyle? = null
     ) {
-       cell {
-           paragraph {
-               text(text, textStyle ?: normalTextStyle)
-           }
-       }
+        cell {
+            paragraph(paragraphStyle) {
+                text(text, textStyle ?: normalTextStyle)
+            }
+        }
     }
 
     fun getTr(): Tr = row

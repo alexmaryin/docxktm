@@ -5,7 +5,6 @@ import io.github.alexmaryin.docxktm.DocxOpen
 import io.github.alexmaryin.docxktm.extensions.body
 import io.github.alexmaryin.docxktm.parts.paragraph
 import io.github.alexmaryin.docxktm.parts.text
-import io.github.alexmaryin.docxktm.values.Paths
 import kotlin.system.measureTimeMillis
 import kotlin.test.Test
 import kotlin.uuid.ExperimentalUuidApi
@@ -36,12 +35,26 @@ internal class TemplatesPerformanceTests : TemplatesTestBase() {
      */
     private val repetitions = 5_000
 
+    private fun runWithLargeStack(stackSize: Long = 4L * 1024 * 1024, block: () -> Unit) {
+        var failure: Throwable? = null
+        val worker = Thread(null, {
+            try {
+                block()
+            } catch (t: Throwable) {
+                failure = t
+            }
+        }, "templates-performance-test", stackSize)
+        worker.start()
+        worker.join()
+        failure?.let { throw it }
+    }
+
     @OptIn(ExperimentalUuidApi::class)
     @Test
-    fun `Measure simple variable replacements performance`() {
+    fun `Measure simple variable replacements performance`() = runWithLargeStack {
         val mappings = mutableMapOf<String, String>()
         val time = measureTimeMillis {
-            DocxNew(Paths.TEMPLATES_DIR + "performance_template.docx") {
+            DocxNew(performanceTemplate) {
                 body {
                     repeat(repetitions) { idx ->
                         paragraph { text($$"New value mapping field No.$${idx + 1} ${var$$idx}") }
@@ -58,8 +71,8 @@ internal class TemplatesPerformanceTests : TemplatesTestBase() {
         println("replacement map created in $mapTime ms")
         val mergeTime = measureTimeMillis {
             DocxOpen(
-                Paths.TEMPLATES_DIR + "performance_template.docx",
-                Paths.TEST_DOCX_DIR + "simple_performance_map.docx"
+                performanceTemplate,
+                workspace.path("simple_performance_map.docx")
             ) {
                 body {
                     mergeTemplateStrMap(mappings)
@@ -69,13 +82,12 @@ internal class TemplatesPerformanceTests : TemplatesTestBase() {
         println("Merging by variables took $mergeTime ms")
         val mergeMVELTime = measureTimeMillis {
             DocxTemplate(
-                Paths.TEMPLATES_DIR + "performance_template.docx",
-                Paths.TEST_DOCX_DIR + "mvel_performance_map.docx"
+                performanceTemplate,
+                workspace.path("mvel_performance_map.docx")
             ) {
                 fromMap(mappings)
             }
         }
         println("Merging by MVEL2 took $mergeMVELTime ms")
-
     }
 }

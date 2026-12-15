@@ -7,14 +7,21 @@ import io.github.alexmaryin.docxktm.models.normalTextStyle
 import io.github.alexmaryin.docxktm.parts.paragraph
 import io.github.alexmaryin.docxktm.parts.text
 import io.github.alexmaryin.docxktm.values.*
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ParagraphTest {
+    private val workspace = TestWorkspace()
+
+    @AfterTest
+    fun cleanup() = workspace.close()
+
     @Test
     fun `Create 2-paragraph text with title in docx and verify it`() {
-        DocxNew(Paths.TEST_DOCX_DIR + "test.docx") {
+        val filename = workspace.path("test.docx")
+        DocxNew(filename) {
             body {
                 paragraph(style = ParagraphStyle(styleName = Styles.TITLE)) {
                     text("Main title")
@@ -31,18 +38,19 @@ class ParagraphTest {
                 }
             }
         }
-        DocxOpen(Paths.TEST_DOCX_DIR + "test.docx", autoSave = false) {
+        DocxOpen(filename, autoSave = false) {
             body {
                 assertTrue { getParagraphs().size == 2 }
-                assertEquals(expected = "Main title", actual = "${getParagraphs().first()}")
-                assertEquals(expected = "Body text for the first paragraph.", actual = "${getParagraphs().last()}")
+                assertEquals(expected = "Main title", actual = getParagraphs().first().text())
+                assertEquals(expected = "Body text for the first paragraph.", actual = getParagraphs().last().text())
             }
         }
     }
 
     @Test
     fun `Create auto-p text with title in docx and verify it`() {
-        DocxNew(Paths.TEST_DOCX_DIR + "test.docx") {
+        val filename = workspace.path("test-auto.docx")
+        DocxNew(filename) {
             body {
                 paragraph(ParagraphStyle(styleName = Styles.TITLE)) {
                     text("Main title")
@@ -59,18 +67,19 @@ class ParagraphTest {
                 }
             }
         }
-        DocxOpen(Paths.TEST_DOCX_DIR + "test.docx", autoSave = false) {
+        DocxOpen(filename, autoSave = false) {
             body {
                 assertTrue { getParagraphs().size == 2 }
-                assertEquals(expected = "Main title", actual = "${getParagraphs().first()}")
-                assertEquals(expected = "Body text for the first paragraph.", actual = "${getParagraphs().last()}")
+                assertEquals(expected = "Main title", actual = getParagraphs().first().text())
+                assertEquals(expected = "Body text for the first paragraph.", actual = getParagraphs().last().text())
             }
         }
     }
 
     @Test
     fun `Create single paragraph with two-lines text`() {
-        DocxNew(Paths.TEST_DOCX_DIR + "single_p.docx") {
+        val filename = workspace.path("single_p.docx")
+        DocxNew(filename) {
             body {
                 paragraph {
                     text("First line of the text.", breakLine = true)
@@ -78,17 +87,18 @@ class ParagraphTest {
                 }
             }
         }
-        DocxOpen(Paths.TEST_DOCX_DIR + "single_p.docx", autoSave = false) {
+        DocxOpen(filename, autoSave = false) {
             body {
                 assertTrue { getParagraphs().size == 1 }
-                assertEquals(expected = "First line of the text.Second line.", actual = "${getParagraphs().first()}")
+                assertEquals(expected = "First line of the text.Second line.", actual = getParagraphs().first().text())
             }
         }
     }
 
     @Test
     fun `Create document with paragraphs of different font size lines`() {
-        DocxNew(Paths.TEST_DOCX_DIR + "font_size.docx") {
+        val filename = workspace.path("font_size.docx")
+        DocxNew(filename) {
             body {
                 repeat(10) {
                     val size = 36 - it * 2
@@ -101,11 +111,10 @@ class ParagraphTest {
                 }
             }
         }
-        DocxOpen(Paths.TEST_DOCX_DIR + "font_size.docx", autoSave = false) {
+        DocxOpen(filename, autoSave = false) {
             body {
                 assertTrue { getParagraphs().size == 10 }
                 getParagraphs().forEachIndexed { index, p ->
-                    println(p)
                     with(p.runs()) {
                         assertTrue { size == 1 }
                         assertTrue { first().fontSize() == 36 - index * 2 }
@@ -117,7 +126,8 @@ class ParagraphTest {
 
     @Test
     fun `Create document with single paragraph and different sizes of text`() {
-        DocxNew(Paths.TEST_DOCX_DIR + "font_size_single.docx") {
+        val filename = workspace.path("font_size_single.docx")
+        DocxNew(filename) {
             body {
                 paragraph {
                     repeat(10) {
@@ -131,7 +141,7 @@ class ParagraphTest {
                 }
             }
         }
-        DocxOpen(Paths.TEST_DOCX_DIR + "font_size_single.docx", autoSave = false) {
+        DocxOpen(filename, autoSave = false) {
             body {
                 val p = getParagraphs()
                 assertTrue { p.size == 1 }
@@ -147,26 +157,17 @@ class ParagraphTest {
 
     @Test
     fun `Create document with paragraphs of different alignment`() {
-        DocxNew(Paths.TEST_DOCX_DIR + "alignment.docx") {
+        val filename = workspace.path("alignment.docx")
+        DocxNew(filename) {
             body {
-                paragraph {
-                    text("Left side alignment text")
-                }
-                paragraph(ParagraphStyle(alignment = Alignment.RIGHT)) {
-                    text("Right side alignment text")
-                }
-                paragraph(ParagraphStyle(alignment = Alignment.JUSTIFIED)) {
-                    text("Both sides alignment text")
-                }
-                paragraph(ParagraphStyle(alignment = Alignment.CENTER)) {
-                    text("Center alignment text")
-                }
-                paragraph(ParagraphStyle(alignment = Alignment.DISTRIBUTE)) {
-                    text("Distributed alignment text")
-                }
+                paragraph { text("Left side alignment text") }
+                paragraph(ParagraphStyle(alignment = Alignment.RIGHT)) { text("Right side alignment text") }
+                paragraph(ParagraphStyle(alignment = Alignment.JUSTIFIED)) { text("Both sides alignment text") }
+                paragraph(ParagraphStyle(alignment = Alignment.CENTER)) { text("Center alignment text") }
+                paragraph(ParagraphStyle(alignment = Alignment.DISTRIBUTE)) { text("Distributed alignment text") }
             }
         }
-        DocxOpen(Paths.TEST_DOCX_DIR + "alignment.docx", autoSave = false) {
+        DocxOpen(filename, autoSave = false) {
             body {
                 with(getParagraphs()) {
                     assertTrue { size == 5 }
@@ -184,24 +185,24 @@ class ParagraphTest {
 
     @Test
     fun `Create paragraph with ampersand symbol and verify it`() {
-        DocxNew(Paths.TEST_DOCX_DIR + "ampersand_p.docx") {
+        val filename = workspace.path("ampersand_p.docx")
+        DocxNew(filename) {
             body {
-                paragraph {
-                    text("A & B")
-                }
+                paragraph { text("A & B") }
             }
         }
-        DocxOpen(Paths.TEST_DOCX_DIR + "ampersand_p.docx", autoSave = false) {
+        DocxOpen(filename, autoSave = false) {
             body {
                 assertTrue { getParagraphs().size == 1 }
-                assertEquals(expected = "A & B", actual = "${getParagraphs().first()}")
+                assertEquals(expected = "A & B", actual = getParagraphs().first().text())
             }
         }
     }
 
     @Test
     fun `Create document with different spacing in paragraph`() {
-        DocxNew(Paths.TEST_DOCX_DIR + "spacing.docx") {
+        val filename = workspace.path("spacing.docx")
+        DocxNew(filename) {
             body {
                 paragraph(ParagraphStyle(spacing = defaultSpacing.copy(after = 24))) {
                     text(text = "First paragraph with spacing after 24 pt")
@@ -216,7 +217,7 @@ class ParagraphTest {
                 }
             }
         }
-        DocxOpen(Paths.TEST_DOCX_DIR + "spacing.docx", autoSave = false) {
+        DocxOpen(filename, autoSave = false) {
             body {
                 val p = getParagraphs()
                 assertTrue { p.size == 3 }

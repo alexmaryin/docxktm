@@ -6,15 +6,22 @@ import io.github.alexmaryin.docxktm.parts.paragraph
 import io.github.alexmaryin.docxktm.parts.table
 import io.github.alexmaryin.docxktm.parts.text
 import io.github.alexmaryin.docxktm.values.*
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class TableTest {
+    private val workspace = TestWorkspace()
+
+    @AfterTest
+    fun cleanup() = workspace.close()
+
     @Test
     fun `Create simple 3x3 table in docx`() {
-        DocxNew(Paths.TEST_DOCX_DIR + "simple_table.docx") {
+        val filename = workspace.path("simple_table.docx")
+        DocxNew(filename) {
             body {
                 table(TableStyle(borders = TableBorder.All(BorderStyle(width = 1)))) {
                     row {
@@ -24,7 +31,6 @@ class TableTest {
                             ParagraphStyle(alignment = Alignment.CENTER)
                         )
                     }
-
                     repeat(3) { row ->
                         row {
                             listInCells(List(3) { "row ${row + 2} cell ${it + 1}" })
@@ -34,7 +40,7 @@ class TableTest {
             }
         }
 
-        DocxOpen(Paths.TEST_DOCX_DIR + "simple_table.docx", autoSave = false) {
+        DocxOpen(filename, autoSave = false) {
             body {
                 val tables = getTables()
                 assertTrue { tables.size == 1 }
@@ -53,14 +59,15 @@ class TableTest {
 
     @Test
     fun `Create nested table inside cell`() {
-        DocxNew(Paths.TEST_DOCX_DIR + "nested_table.docx") {
+        val filename = workspace.path("nested_table.docx")
+        DocxNew(filename) {
             body {
                 paragraph {
-                    text("Nested table example", normalTextStyle.copy(size = 28, align = Alignment.CENTER))
+                    text("Nested table example", normalTextStyle.copy(size = 28))
                 }
                 table(TableStyle(borders = TableBorder.OnlyMargin(BorderStyle(width = 1)))) {
                     row {
-                        listInCells(listOf("Simple cell","with second paragraph"))
+                        listInCells(listOf("Simple cell", "with second paragraph"))
                         cell {
                             paragraph { text("Nested table:") }
                             table(
@@ -89,7 +96,7 @@ class TableTest {
             }
         }
 
-        DocxOpen(Paths.TEST_DOCX_DIR + "nested_table.docx", autoSave = false) {
+        DocxOpen(filename, autoSave = false) {
             body {
                 val tables = getTables()
                 assertTrue { tables.size == 1 }
@@ -97,21 +104,18 @@ class TableTest {
                 assertNotNull(nestedTable)
                 val rows = nestedTable.getRows()
                 assertTrue { rows.size == 1 }
+                rows.first().assertCellsEquals("First nested cell", "Second nested cell")
             }
         }
     }
 
     @Test
     fun `Test row styles`() {
-        DocxNew(Paths.TEST_DOCX_DIR + "table_rows.docx") {
+        val filename = workspace.path("table_rows.docx")
+        DocxNew(filename) {
             body {
                 table {
-                    row(
-                        RowStyle(
-                            headerRow = true,
-                            height = RowHeight.AtLeast(50)
-                        )
-                    ) {
+                    row(RowStyle(headerRow = true, height = RowHeight.AtLeast(50))) {
                         repeat(3) {
                             cell(CellStyle(width = TableWidth.Fixed(500 - 100 * it))) {
                                 paragraph(ParagraphStyle(alignment = Alignment.CENTER)) {
@@ -126,63 +130,67 @@ class TableTest {
                 }
             }
         }
+        DocxOpen(filename, autoSave = false) {
+            body {
+                val rows = getTables().first().getRows()
+                assertEquals(2, rows.size)
+                assertNotNull(rows.first().trPr)
+                assertTrue(org.docx4j.XmlUtils.marshaltoString(rows.first(), true, false).contains("tblHeader"))
+            }
+        }
     }
 
     @Test
     fun `Create table with ampersand in cells and verify it`() {
-        DocxNew(Paths.TEST_DOCX_DIR + "ampersand_table.docx") {
+        val filename = workspace.path("ampersand_table.docx")
+        DocxNew(filename) {
             body {
                 table(TableStyle(borders = TableBorder.All(BorderStyle(width = 1)))) {
-                    row {
-                        listInCells(listOf("A & B", "C & D"))
-                    }
-                    row {
-                        listInCells(listOf("E & F", "G & H"))
-                    }
+                    row { listInCells(listOf("A & B", "C & D")) }
+                    row { listInCells(listOf("E & F", "G & H")) }
                 }
             }
         }
-        DocxOpen(Paths.TEST_DOCX_DIR + "ampersand_table.docx", autoSave = false) {
+        DocxOpen(filename, autoSave = false) {
             body {
                 val tables = getTables()
                 assertTrue { tables.size == 1 }
                 val rows = tables.first().getRows()
                 assertTrue { rows.size == 2 }
-                rows[0].getCells().let { cells ->
-                    assertTrue { cells.size == 2 }
-                    assertEquals(expected = "A & B", actual = "${cells[0].getParagraphs().first()}")
-                    assertEquals(expected = "C & D", actual = "${cells[1].getParagraphs().first()}")
-                }
-                rows[1].getCells().let { cells ->
-                    assertTrue { cells.size == 2 }
-                    assertEquals(expected = "E & F", actual = "${cells[0].getParagraphs().first()}")
-                    assertEquals(expected = "G & H", actual = "${cells[1].getParagraphs().first()}")
-                }
+                rows[0].assertCellsEquals("A & B", "C & D")
+                rows[1].assertCellsEquals("E & F", "G & H")
             }
         }
     }
 
     @Test
     fun `Test cell styles`() {
-        DocxNew(Paths.TEST_DOCX_DIR + "table_cells.docx") {
+        val filename = workspace.path("table_cells.docx")
+        DocxNew(filename) {
             body {
                 table {
+                    row { repeat(3) { cell { paragraph { text("cell ${it + 1}") } } } }
                     row {
-                        repeat(3) { cell { paragraph { text("cell ${it + 1}") } } }
-                    }
-                    row {
-                        cell(
-                            CellStyle(spannedCells = 2, verticalAlign = VerticalAlign.CENTER)
-                        ) { paragraph { text("Spanned 2 cells") } }
+                        cell(CellStyle(spannedCells = 2, verticalAlign = VerticalAlign.CENTER)) {
+                            paragraph { text("Spanned 2 cells") }
+                        }
                         cell { paragraph { text("Last cell") } }
                     }
                     row {
                         cell { paragraph { text("First cell") } }
-                        cell(
-                            CellStyle(spannedCells = 2, verticalAlign = VerticalAlign.BOTTOM)
-                        ) { paragraph { text("Spanned 2 cells") } }
+                        cell(CellStyle(spannedCells = 2, verticalAlign = VerticalAlign.BOTTOM)) {
+                            paragraph { text("Spanned 2 cells") }
+                        }
                     }
                 }
+            }
+        }
+        DocxOpen(filename, autoSave = false) {
+            body {
+                val rows = getTables().first().getRows()
+                assertEquals(2L, rows[1].getCells()[0].tcPr.gridSpan.`val`.toLong())
+                assertEquals("center", rows[1].getCells()[0].tcPr.vAlign.`val`.value())
+                assertEquals(2L, rows[2].getCells()[1].tcPr.gridSpan.`val`.toLong())
             }
         }
     }

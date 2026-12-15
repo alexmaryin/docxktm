@@ -2,19 +2,21 @@ package io.github.alexmaryin.docxktm.parts
 
 import io.github.alexmaryin.docxktm.docxFactory
 import io.github.alexmaryin.docxktm.dsl.DocxDsl
-import io.github.alexmaryin.docxktm.extensions.substringBetween
 import io.github.alexmaryin.docxktm.models.ParagraphStyle
-import io.github.alexmaryin.docxktm.models.TextStyle
-import io.github.alexmaryin.docxktm.models.footerTextStyle
 import io.github.alexmaryin.docxktm.values.ptToTwips
-import org.docx4j.wml.CTSimpleField
+import org.docx4j.openpackaging.packages.WordprocessingMLPackage
 import org.docx4j.wml.P
+import org.docx4j.wml.STLineSpacingRule
 import java.math.BigInteger
 
-class Paragraph(style: ParagraphStyle?) : ContentProvider, ParagraphContent {
+@DocxDsl
+class Paragraph(
+    style: ParagraphStyle?,
+    override val document: WordprocessingMLPackage? = null
+) : MutableParagraphContent {
     private val paragraph = docxFactory.createP()
 
-    override fun <T : Any> add(element: T) {
+    override fun addParagraphElement(element: Any) {
         paragraph.content.add(element)
     }
 
@@ -22,40 +24,30 @@ class Paragraph(style: ParagraphStyle?) : ContentProvider, ParagraphContent {
 
     init {
         style?.let { paragraphStyle ->
-            val paragraphProperties = docxFactory.createPPr()
-            paragraphProperties.pStyle = docxFactory.createPPrBasePStyle().apply { `val` = paragraphStyle.styleName }
-            paragraphProperties.jc = docxFactory.createJc().apply { `val` = paragraphStyle.alignment.value }
-            paragraphProperties.spacing = docxFactory.createPPrBaseSpacing().apply {
-                paragraphStyle.spacing.after?.let { after = BigInteger.valueOf(it.ptToTwips()) }
-                paragraphStyle.spacing.before?.let { before = BigInteger.valueOf(it.ptToTwips()) }
-                paragraphStyle.spacing.between?.let { line = BigInteger.valueOf(it.ptToTwips()) }
+            val pPr = docxFactory.createPPr()
+            var hasProperties = false
+
+            paragraphStyle.styleName?.let { styleName ->
+                pPr.pStyle = docxFactory.createPPrBasePStyle().apply { `val` = styleName }
+                hasProperties = true
             }
-            paragraph.pPr = paragraphProperties
-        }
-    }
-
-    /**
-     * puts page number with specified [template] and [style] inside the paragraph
-     */
-    fun pageNumber(template: String? = null, style: TextStyle = footerTextStyle) {
-
-        template?.let { text(it.substringBefore("#p"), style, breakLine = false) }
-
-        val page = docxFactory.createPFldSimple(CTSimpleField().apply { instr = "PAGE \\* MERGEFORMAT" })
-        paragraph.content.add(page)
-
-        template?.let {
-            text(it.substringBetween("#p", "#t"), style, breakLine = false)
-            if (it.contains("#t")) {
-                val total = docxFactory.createPFldSimple(
-                    CTSimpleField().apply { instr = "NUMPAGES \\* MERGEFORMAT" }
-                )
-                paragraph.content.add(total)
+            paragraphStyle.alignment?.let { alignment ->
+                pPr.jc = docxFactory.createJc().apply { `val` = alignment.value }
+                hasProperties = true
             }
-            text(it.substringAfter("#t"), style, breakLine = false)
+            val spacing = paragraphStyle.spacing
+            if (spacing.after != null || spacing.before != null || spacing.between != null) {
+                pPr.spacing = docxFactory.createPPrBaseSpacing().apply {
+                    spacing.after?.let { after = BigInteger.valueOf(it.ptToTwips()) }
+                    spacing.before?.let { before = BigInteger.valueOf(it.ptToTwips()) }
+                    spacing.between?.let {
+                        line = BigInteger.valueOf(it.ptToTwips())
+                        lineRule = STLineSpacingRule.EXACT
+                    }
+                }
+                hasProperties = true
+            }
+            if (hasProperties) paragraph.pPr = pPr
         }
     }
 }
-
-
-

@@ -1,16 +1,19 @@
 package io.github.alexmaryin.docxktm
 
 import io.github.alexmaryin.docxktm.extensions.getCells
+import io.github.alexmaryin.docxktm.extensions.getParagraphs
+import io.github.alexmaryin.docxktm.extensions.text
 import org.docx4j.wml.Tr
+import kotlin.test.assertEquals
 
-internal fun Tr.assertCellsEquals(vararg expected: String): Boolean {
+internal fun Tr.assertCellsEquals(vararg expected: String) {
     val actual = getCells()
-    if (actual.size != expected.size) return false
-    for (i in actual.indices) {
-        if (actual[i].content.toString() != expected[i]) return false
+    assertEquals(expected.size, actual.size, "Unexpected cell count")
+    for (i in expected.indices) {
+        val text = actual[i].getParagraphs().joinToString("") { it.text() }
+        assertEquals(expected[i], text, "Cell $i text mismatch")
     }
-    return true
 }
 
-internal fun Tr.assertCellsEquals(expected: List<String>): Boolean =
+internal fun Tr.assertCellsEquals(expected: List<String>) =
     assertCellsEquals(*expected.toTypedArray())

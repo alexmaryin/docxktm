@@ -1,34 +1,58 @@
 package io.github.alexmaryin.docxktm.parts.tables
 
 import io.github.alexmaryin.docxktm.docxFactory
-import io.github.alexmaryin.docxktm.models.RowStyle
-import io.github.alexmaryin.docxktm.models.TableStyle
-import io.github.alexmaryin.docxktm.models.toCTBorder
+import io.github.alexmaryin.docxktm.dsl.DocxDsl
+import io.github.alexmaryin.docxktm.models.*
+import org.docx4j.openpackaging.packages.WordprocessingMLPackage
 import org.docx4j.wml.Tbl
 import java.math.BigInteger
 
-class Table(style: TableStyle?) {
+@DocxDsl
+class Table(
+    style: TableStyle?,
+    internal val document: WordprocessingMLPackage? = null
+) {
     private val table: Tbl = docxFactory.createTbl()
 
     init {
-        style?.let { borderStyle ->
+        style?.let { tableStyle ->
             val tableProperties = docxFactory.createTblPr()
-            tableProperties.tblBorders = docxFactory.createTblBorders().apply {
-                borderStyle.borders.bottom?.let { bottom = it.toCTBorder() }
-                borderStyle.borders.top?.let { top = it.toCTBorder() }
-                borderStyle.borders.left?.let { left = it.toCTBorder() }
-                borderStyle.borders.right?.let { right = it.toCTBorder() }
-                borderStyle.borders.horizontalEdges?.let { insideH = it.toCTBorder() }
-                borderStyle.borders.verticalEdges?.let { insideV = it.toCTBorder() }
+            var hasProperties = false
+
+            tableStyle.borders?.let { borders ->
+                tableProperties.tblBorders = docxFactory.createTblBorders().apply {
+                    if (borders == TableBorder.None) {
+                        top = disabledCTBorder()
+                        bottom = disabledCTBorder()
+                        left = disabledCTBorder()
+                        right = disabledCTBorder()
+                        insideH = disabledCTBorder()
+                        insideV = disabledCTBorder()
+                    } else {
+                        borders.bottom?.let { bottom = it.toCTBorder() }
+                        borders.top?.let { top = it.toCTBorder() }
+                        borders.left?.let { left = it.toCTBorder() }
+                        borders.right?.let { right = it.toCTBorder() }
+                        borders.horizontalEdges?.let { insideH = it.toCTBorder() }
+                        borders.verticalEdges?.let { insideV = it.toCTBorder() }
+                    }
+                }
+                hasProperties = true
             }
-            tableProperties.tblLayout = docxFactory.createCTTblLayoutType().apply {
-                type = borderStyle.layoutType.value
+            tableStyle.layoutType?.let { layoutType ->
+                tableProperties.tblLayout = docxFactory.createCTTblLayoutType().apply {
+                    type = layoutType.value
+                }
+                hasProperties = true
             }
-            tableProperties.tblW = docxFactory.createTblWidth().apply {
-                type = borderStyle.width.type
-                w = BigInteger.valueOf(borderStyle.width.value)
+            tableStyle.width?.let { width ->
+                tableProperties.tblW = docxFactory.createTblWidth().apply {
+                    type = width.type
+                    w = BigInteger.valueOf(width.value)
+                }
+                hasProperties = true
             }
-            table.tblPr = tableProperties
+            if (hasProperties) table.tblPr = tableProperties
         }
     }
 
@@ -36,7 +60,7 @@ class Table(style: TableStyle?) {
         style: RowStyle = RowStyle(),
         block: Row.() -> Unit
     ) {
-        val row = Row(style)
+        val row = Row(style, document)
         block(row)
         table.content.add(row.getTr())
     }

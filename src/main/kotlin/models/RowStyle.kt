@@ -5,13 +5,16 @@ import io.github.alexmaryin.docxktm.values.RowHeightRule
 import io.github.alexmaryin.docxktm.values.ptToTwips
 
 /**
- * defines row table properties
+ * Defines row table properties.
+ *
+ * Migration note: properties are nullable and default to inherited table
+ * defaults. Set only the properties you want to override.
  */
 data class RowStyle(
-    val alignment: Alignment = Alignment.LEFT,
-    val padding: TableWidth = TableWidth.Auto,
+    val alignment: Alignment? = null,
+    val padding: TableWidth? = null,
     val headerRow: Boolean = false,
-    val height: RowHeight = RowHeight.Auto,
+    val height: RowHeight? = null,
 )
 
 sealed class RowHeight(
@@ -19,6 +22,16 @@ sealed class RowHeight(
     val type: RowHeightRule
 ) {
     data object Auto : RowHeight(0, RowHeightRule.AUTO)
-    data class AtLeast(val height: Int) : RowHeight(height.ptToTwips(), RowHeightRule.AT_LEAST)
-    data class Exact(val height: Int) : RowHeight(height.ptToTwips(), RowHeightRule.EXACT)
+
+    data class AtLeast(val height: Int) : RowHeight(height.ptToTwips(), RowHeightRule.AT_LEAST) {
+        init {
+            require(height > 0) { "AtLeast row height must be positive, but was $height pt" }
+        }
+    }
+
+    data class Exact(val height: Int) : RowHeight(height.ptToTwips(), RowHeightRule.EXACT) {
+        init {
+            require(height > 0) { "Exact row height must be positive, but was $height pt" }
+        }
+    }
 }

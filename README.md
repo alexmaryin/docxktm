@@ -1,10 +1,12 @@
 # DocxKtm
 
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0) [![Maven Central](https://img.shields.io/maven-central/v/io.github.alexmaryin/docxktm)](https://search.maven.org/search?q=g:io.github.alexmaryin%20AND%20a:docxktm) ![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7F52FF.svg?logo=kotlin)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0) [![Maven Central](https://img.shields.io/maven-central/v/io.github.alexmaryin/docxktm)](https://search.maven.org/search?q=g:io.github.alexmaryin%20AND%20a:docxktm) ![Kotlin](https://img.shields.io/badge/Kotlin-2.4.0-7F52FF.svg?logo=kotlin) [![Changelog](https://img.shields.io/badge/Changelog-1.3.5-orange)](CHANGELOG.md)
 
 `DocxKtm` is a powerful and intuitive Kotlin DSL (Domain-Specific Language) for creating and manipulating Microsoft Word `.docx` files. Built as a wrapper around the robust `docx4j` Java library, `DocxKtm` simplifies document generation by providing a clean, readable, and expressive API, allowing you to define complex documents with idiomatic Kotlin code.
 
 Whether you need to generate reports, invoices, or any other structured document, `DocxKtm` streamlines the process, freeing you from the verbosity of the underlying XML and Java APIs.
+
+> **Upgrading from 1.3.4 or earlier?** Migration steps and breaking changes are documented in the [DocxKtm Changelog — Migration issues](CHANGELOG.md#migration-notes).
 
 ## Features
 
@@ -12,11 +14,13 @@ Whether you need to generate reports, invoices, or any other structured document
 *   **Document Creation & Editing:** Create new documents from scratch or open and modify existing ones.
 *   **Rich Content:** Easily add and style paragraphs, text, tables, images, headers, and footers.
 *   **Powerful Templating:**
-    *   Simple key-value placeholder replacement (`${variable}`) provided by `docx4j`.
+    *   XML-safe key-value placeholder replacement (`${variable}`) across body, headers, footers, tables, and nested content.
     *   Advanced type-safe templating for classes, numbers, dates, and currencies with custom formatting based on `MVEL2` evaluations.
-    *   **Rich `MVEL2` syntax support** for complex expressions, conditional logic, and loops within templates.
-    *   **Dynamic table population** from collections of objects or JSON arrays.
-*   **Comprehensive Styling:** Apply styles to text, paragraphs, tables, rows, and cells.
+    *   **Rich `MVEL2` syntax support** for complex expressions, conditional logic, and loops within templates, including nested and table-row loops.
+    *   **Dynamic table population** from collections of objects or JSON arrays, preserving row order and scoped loop variables.
+    *   Literal values are XML-escaped and never re-evaluated as markup or template expressions.
+*   **Comprehensive Styling:** Apply styles to text, paragraphs, tables, rows, and cells with inheritance-friendly optional properties, eager validation, and explicit border handling.
+*   **Document Safety:** Document-wide unique image IDs, reliable header/footer reuse, descriptive file/JSON/validation errors, and editable content helpers such as `P.text()`.
 *   **Full `docx4j` Access:** Drop down to the underlying `docx4j` API for advanced or unsupported features.
 
 ## Installation
@@ -32,7 +36,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.alexmaryin:docxktm:1.3.2") // Replace with the latest version
+    implementation("io.github.alexmaryin:docxktm:1.3.5") // Replace with the latest version
 }
 ```
 
@@ -43,7 +47,7 @@ dependencies {
 <dependency>
     <groupId>io.github.alexmaryin</groupId>
     <artifactId>docxktm</artifactId>
-    <version>1.3.2</version> <!-- Replace with the latest version -->
+    <version>1.3.5</version> <!-- Replace with the latest version -->
 </dependency>
 ```
 
@@ -107,9 +111,18 @@ paragraph {
 }
 ```
 
+### Content Scopes
+
+The DSL uses typed scopes to prevent invalid OOXML nesting:
+- Block scopes (`body`, `header`, `footer`, table `cell`) accept `paragraph {}` and `table {}`.
+- Paragraph scopes accept `text(...)`, `imageFromFile(...)`, and `pageNumber(...)`.
+- Rows accept cells (`cell {}`) or the convenience methods `textInCell(...)` / `listInCells(...)`.
+
+A single trailing empty paragraph is added automatically only when a table ends a body or table cell.
+
 ### Tables
 
-Create complex tables with full control over styling for the table, rows, and cells.
+Create complex tables with full control over styling for the table, rows, and cells. Style properties are optional: omitted properties inherit table/Word defaults instead of emitting overrides. `TableBorder.None` writes explicit disabled borders for all edges. Invalid widths, percentages, border widths, or colors fail fast with an explicit validation error.
 
 ```kotlin
 // ... inside body { ... }
@@ -153,7 +166,7 @@ table(
 
 ### Images
 
-Embed images from files and control their size and placement.
+Embed images from files and control their size and placement. Image files are validated eagerly (missing/empty/unsupported/malformed files and non-positive dimensions fail with a clear message), drawing IDs are allocated uniquely across the whole document (including multiple body blocks and headers/footers), and reusing the same bound image still produces distinct drawing IDs.
 
 ```kotlin
 // ... inside body { ... }
@@ -179,7 +192,7 @@ paragraph {
 
 ### Headers and Footers
 
-Add headers and footers to your document, including dynamic page numbers.
+Add headers and footers to your document, including dynamic page numbers and rich content. Repeated `header {}` / `footer {}` blocks append to the same part, and existing parts/relationships are reused when editing an opened document. You can mix direct text/page-number calls with multiple `paragraph {}` / `table {}` blocks, images, and named parts.
 
 ```kotlin
 // ... inside DocxNew { ... }
@@ -197,31 +210,39 @@ footer(ParagraphStyle(alignment = Alignment.RIGHT)) {
     // #t is replaced by the total number of pages
     pageNumber("page #p of #t")
 }
+
+// Rich header/footer content and repeated calls
+header {
+    paragraph { text("Section header") }
+    table { row { textInCell("Header cell") } }
+}
+footer {
+    imageFromFile(bindImage("path/to/logo.png"))
+    pageNumber("Total pages: #t")
+}
 ```
+
+Page-number templates support `#p` and `#t` in any order and may repeat them. A non-null template without either token is rejected with a validation error (previously it could duplicate text). Omitting the template inserts only the current-page field; requested text style is applied to both literal text and field runs. Named parts can be supplied with `header(name = "/word/header_custom.xml") {}`.
+
+Header/footer text extraction helpers (`getHeaderContent`, `getFooterContent`) return direct and JAXB-wrapped paragraphs in document order. Paragraph text can be read with `P.text()`; it concatenates direct runs only (further extraction helpers exist for tables, rows, cells, nested tables, and their text).
 
 
 ## Simple Templating
 
-`DocxKtm` supports simple templating with placeholders in the format `${placeholder}`
-This feature uses the fastest algorithm provided by `docx4j` engine. To use it just write inside the body block of the opened document:
+`DocxKtm` supports simple templating with placeholders in the format `${placeholder}`. It uses the library's own XML-safe replacement over the document parts, so values are inserted as literal text (including `&`, `<`, `>`, quotes, markup-looking text, and `${...}` sequences) and missing keys use the optional filler:
+
 ```kotlin
 // ... inside body { ... }
     val replacementsMap = mapOf("name" to "Alex", "age" to "41")
-    mergeTemplateStrMap(replacementsMap)
+    mergeTemplateStrMap(replacementsMap, filler = "")
 ```
 
-### Remark
-However, my own experiments convincingly demonstrate that `MVEL2` evaluations, 
-even in simple cases of using a dictionary of strings to replace simple substitution fields, 
-are twice as fast as the `docx4j` algorithm on reasonable dictionary examples 
-(hmm, let's say 500, if you have a document with that many substitution fields, let me know) 
-and are still faster on the dictionary the size of 5000 fields.
-See for details tests in `src/test/kotlin/templates/TemplatesPerformanceTests.kt`
+Headers, footers, tables, and placeholders split across Word runs are handled as well. See `src/test/kotlin/templates/TemplatesPerformanceTests.kt` for the opt-in performance benchmark (`./gradlew performanceTest`); it is excluded from the normal test task.
 
 ## Advanced templating
 
 `DocxKtm` ships with a powerful, type-safe templating engine.  
-Design your `.docx` file once, drop `${placeholders}` anywhere (header, footer, table cell, text-box, etc.) and populate them at runtime with a single Kotlin DSL block.
+Design your `.docx` file once, drop `${placeholders}` anywhere (body, header, footer, table cell, nested table, text box, etc.) and populate them at runtime with a single Kotlin DSL block. Substituted values are XML-escaped literal text and are never re-evaluated as template expressions or markup.
 
 ---
 
@@ -245,10 +266,14 @@ DocxTemplate(
 |--------------------------|------------------------------------------------------------------------|------------------------------|
 | **Text**                 | `"title" to "Invoice #12"`                                             |                              |
 | **Numbers**              | `"qty" to 42`                                                          |                              |
-| **Custom number format** | `"total" to 12345.67 with NumberFormat("0#,###.00")`                   | Any `DecimalFormat` pattern  |
+| **Custom number format** | `"total" to 12345.67 with NumberFormat("#,##0.00")`                    | Any `DecimalFormat` pattern  |
 | **Currency**             | `"price" to 99.99 with CurrencyFormat.USD`                             | Built-in: USD, EUR, RUB, CHF |
 | **Date**                 | `"shipDate" to LocalDate.now() with DateFormat("dd.MM.yyyy")`          |                              |
 | **Date-time**            | `"created" to LocalDateTime.now() with DateFormat("dd.MM.yyyy HH:mm")` |                              |
+
+Number and date formatting use a deterministic default locale (`ru-RU`); override it inside the block with `locale = Locale.US` (or any locale) for OS-independent output. Assignments are applied in call order, so the last value assigned to a key wins across direct values, formatted values, maps, and JSON inputs.
+
+JSON input preserves exact integer/decimal precision (integers render without `.0`), rejects malformed JSON and non-object top-level values immediately, and maps JSON `null` or missing values to the configured filler. Invalid loop collections and malformed loop markers fail with explicit errors instead of leaving raw markers in the document.
 
 ---
 
@@ -257,13 +282,16 @@ DocxTemplate(
 #### 3.1 From a `Map<String,Any>`
 
 ```kotlin
-fromMap(
-    mapOf(
-        "customer" to "Alice",
-        "age" to 30,
-        "items" to listOf(1, 2, 3)
-    )
+// Build the map outside the builder block: inside the block, `to` is the
+// template-assignment DSL operator.
+val data = mapOf(
+    "customer" to "Alice",
+    "age" to 30,
+    "items" to listOf(1, 2, 3)
 )
+DocxTemplate("tpl.docx", "out.docx") {
+    fromMap(data)
+}
 ```
 
 #### 3.2 From a data class
@@ -301,10 +329,11 @@ fromJsonString(json)   // or fromJson(Json.parseToJsonElement(json))
 All builders can live together in the same block:
 
 ```kotlin
+val regionalData = mapOf("region" to "EMEA", "manager" to "Bo")
 DocxTemplate("tpl.docx", "out.docx") {
     "reportTitle" to "Q2 Sales"
     "total" to 9876.5 with CurrencyFormat.EUR
-    fromMap(mapOf("region" to "EMEA", "manager" to "Bo"))
+    fromMap(regionalData)
     fromJsonString("""{"note":"Approved by CFO"}""")
 }
 ```
@@ -316,8 +345,11 @@ DocxTemplate("tpl.docx", "out.docx") {
 * Use `${simpleKey}` for top-level values.
 * Use `${object.field}` for nested properties (map keys or data-class members).
 * For enums write `${user.gender.name()}`.
-* Placeholders inside tables, headers, footers, and text-boxes are all supported.
-* Missing keys render as the `filler` string (default: empty).
+* Placeholders and loops inside body, tables, nested tables, headers, footers, and text boxes are all supported.
+* Placeholders and loop markers split across Word runs are recognized.
+* Missing keys render as the `filler` string (default: empty); JSON nulls use the same filler.
+* Values are literal: markup-looking text such as `<w:br/>` or `${other}` is displayed as-is, not interpreted.
+* To preserve existing template processing, bookmarks, content controls, comments, and unrelated package parts are not removed.
 
 ---
 
@@ -363,13 +395,13 @@ Populate tables dynamically from a list of objects or a JSON string. `DocxKtm` a
 
 #### From a Collection of Objects
 
-Define a table with a single data row and use the `@foreach {item: collection_name}` syntax in the first cell of that row.
+Define a table with a single data row and use the `@foreach{item : collection_name}` syntax in the first cell of that row. Loop rows expand in place, keeping header/footer rows around them in order; empty collections remove the loop row, and missing collections fail explicitly. Parent/top-level variables remain available inside loops, and inner loops can reference properties of the current outer item. Multiple independent loop rows and nested loops are supported, including loops in nested tables and headers/footers.
 
 **Template file `table_template.docx`:**
 
 | Product Name                                   | Quantity              | Price              |
 |------------------------------------------------|-----------------------|--------------------|
-| `@foreach{product : products} ${product.name}` | `${product.quantity}` | `${product.price}` |
+| `@foreach{product : products}${product.name}` | `${product.quantity}` | `${product.price}` |
 
 **Kotlin code:**
 
@@ -388,6 +420,10 @@ fun generateProductTable() {
     }
 }
 ```
+
+## Migration & Changelog
+
+For breaking changes, migration steps, resolved bugs, and dependency updates in this release, see the dedicated **[Changelog and Migration Guide](CHANGELOG.md)** — in particular **[Migration notes for 1.3.5](CHANGELOG.md#migration-notes)** (removed `TextStyle.align`, inherited style defaults, page-number template validation, header/footer reuse, XML-safe templating, JSON/loop behavior, and locale configuration).
 
 ## Examples
 

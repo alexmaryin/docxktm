@@ -2,7 +2,7 @@ package io.github.alexmaryin.docxktm.templates
 
 import io.github.alexmaryin.docxktm.DocxOpen
 import io.github.alexmaryin.docxktm.extensions.body
-import io.github.alexmaryin.docxktm.values.Paths
+import io.github.alexmaryin.docxktm.extensions.text
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -10,18 +10,16 @@ import kotlin.test.assertTrue
 internal class SimpleMergeTests : TemplatesTestBase() {
     @Test
     fun `Simple docx template should return doc with merged fields`() {
-        DocxOpen(
-            Paths.TEMPLATES_DIR + "basic_template.docx",
-            Paths.TEST_DOCX_DIR + "merged_result.docx"
-        ) {
+        val output = workspace.path("merged_result.docx")
+        DocxOpen(templateBasic, output) {
             body { mergeTemplateStrMap(simpleDict) }
         }
-        DocxOpen(Paths.TEST_DOCX_DIR + "merged_result.docx", autoSave = false) {
+        DocxOpen(output, autoSave = false) {
             body {
                 assertTrue { getParagraphs().size == 3 }
-                assertEquals(expected = "First template test.", actual = "${getParagraphs()[0]}")
-                assertEquals(expected = "Hello, my name is Alex and I’m 39.", actual = "${getParagraphs()[1]}")
-                assertEquals(expected = "Today is 01.01.2023.", actual = "${getParagraphs()[2]}")
+                assertEquals(expected = "First template test.", actual = getParagraphs()[0].text())
+                assertEquals(expected = "Hello, my name is Alex and I’m 39.", actual = getParagraphs()[1].text())
+                assertEquals(expected = "Today is 01.01.2023.", actual = getParagraphs()[2].text())
             }
         }
     }

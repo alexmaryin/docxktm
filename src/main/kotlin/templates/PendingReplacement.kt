@@ -1,39 +1,40 @@
 package io.github.alexmaryin.docxktm.templates
 
 import io.github.alexmaryin.docxktm.dsl.DocxDsl
-import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @DocxDsl
 sealed class PendingReplacement<T>(val key: String, val value: T) {
-    abstract fun commitDefault()
+    @Deprecated("Assignments are applied immediately now; this method is a no-op.")
+    open fun commitDefault() = Unit
 }
 
+/**
+ * Pending numeric assignment returned by `"key" to number` so a fluent
+ * `.with(NumberFormat)` / `.with(CurrencyFormat)` can overwrite the default
+ * formatting immediately.
+ */
 @DocxDsl
-class PendingNumber(key: String, value: Number, private val builder: DocxTemplateBuilder) :
-    PendingReplacement<Number>(key, value) {
-    override fun commitDefault() {
-        val symbols = DecimalFormatSymbols(Locale("ru", "RU")).apply {
-            groupingSeparator = ' '
-        }
-        val formatter = DecimalFormat("#,##0.###", symbols)
-        builder.replacements[key] = formatter.format(value)
-    }
-}
+class PendingNumber(
+    key: String,
+    value: Number,
+    @Suppress("unused") private val builder: DocxTemplateBuilder
+) : PendingReplacement<Number>(key, value)
 
+/**
+ * Pending date/date-time assignment returned by `"key" to date` so a fluent
+ * `.with(DateFormat)` can overwrite the default formatting immediately.
+ */
 @DocxDsl
-class PendingDate(key: String, value: Any, private val builder: DocxTemplateBuilder) :
-    PendingReplacement<Any>(key, value) {
-    override fun commitDefault() {
-        val formatted = when (value) {
-            is LocalDate -> value.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
-            is LocalDateTime -> value.format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
-            else -> value.toString()
+class PendingDate(
+    key: String,
+    value: Any,
+    @Suppress("unused") private val builder: DocxTemplateBuilder
+) : PendingReplacement<Any>(key, value) {
+    init {
+        require(value is LocalDate || value is LocalDateTime) {
+            "PendingDate requires a LocalDate or LocalDateTime, but was ${value::class.simpleName}"
         }
-        builder.replacements[key] = formatted
     }
 }
